@@ -9,16 +9,88 @@ use App\Models\Runda;
 use App\Models\Turniej;
 use App\Models\TurniejZawodnik;
 use App\Models\TurniejZawodnikHistoria;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 class RundaController extends Controller
 {
     /**
-     * Display a listing of the resource.
+     * Widok dla poszczególnych wyników turnieju
      */
-    public function index()
+    public function index(Request $request, Turniej $turniej)
     {
-        //
+        $rundy = $turniej->rundy()->get();
+
+        $validated = $request->validate([
+            'runda' => ['sometimes', 'integer', 'min:0'],
+        ]);
+        $ostatniaRundaZWynikami = Runda::query()
+            ->where('turniej_id', $turniej->id)
+            ->whereIn('id', TurniejZawodnikHistoria::query()
+                ->where('turniej_id', $turniej->id)
+                ->select('runda_id'))
+            ->orderByDesc('numer')
+            ->first();
+        $numerRundy = isset($validated['runda'])
+            ? (int) $validated['runda']
+            : ($ostatniaRundaZWynikami?->numer ?? 0);
+        $listaStartowa = $numerRundy === 0;
+        $wybranaRunda = $listaStartowa ? null : $rundy->firstWhere('numer', $numerRundy);
+
+        abort_if(! $listaStartowa && $wybranaRunda === null, 404);
+
+        $poprzedniaRunda = $listaStartowa
+            ? null
+            : Runda::query()
+                ->where('turniej_id', $turniej->id)
+                ->where('numer', '<', $wybranaRunda->numer)
+                ->orderByDesc('numer')
+                ->first();
+        $nastepnaRunda = $listaStartowa
+            ? $rundy->first()
+            : Runda::query()
+                ->where('turniej_id', $turniej->id)
+                ->where('numer', '>', $wybranaRunda->numer)
+                ->orderBy('numer')
+                ->first();
+
+        if ($listaStartowa) {
+            $zawodnicy = TurniejZawodnik::query()
+                ->where('turniej_zawodnik.turniej_id', $turniej->id)
+                ->join('users', 'turniej_zawodnik.zawodnik_id', '=', 'users.id')
+                ->with('zawodnik')
+                ->orderByDesc('users.pzszach_ranking')
+                ->select('turniej_zawodnik.*')
+                ->get();
+        } elseif ($wybranaRunda->status === RundaStatus::Zakonczona) {
+            $zawodnicy = TurniejZawodnikHistoria::query()
+                ->where('turniej_zawodnik_historia.turniej_id', $turniej->id)
+                ->where('turniej_zawodnik_historia.runda_id', $wybranaRunda->id)
+                ->join('users', 'turniej_zawodnik_historia.zawodnik_id', '=', 'users.id')
+                ->with('zawodnik')
+                ->orderByDesc('punkty_historia')
+                ->orderByDesc('users.pzszach_ranking')
+                ->select('turniej_zawodnik_historia.*')
+                ->get();
+        } else {
+            $zawodnicy = collect();
+        }
+
+        $numerPoprzedniejRundy = $listaStartowa
+            ? null
+            : ($poprzedniaRunda?->numer ?? 0);
+        $numerNastepnejRundy = $nastepnaRunda?->numer;
+
+        return view('zawodnicy.index', [
+            'turniej' => $turniej,
+            'listaStartowa' => $listaStartowa,
+            'wybranaRunda' => $wybranaRunda,
+            'numerRundy' => $numerRundy,
+            'numerPoprzedniejRundy' => $numerPoprzedniejRundy,
+            'numerNastepnejRundy' => $numerNastepnejRundy,
+            'turniejZawodnik' => $zawodnicy,
+        ]);
     }
 
     /**
@@ -30,10 +102,12 @@ class RundaController extends Controller
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Utworzenie poszczególnych rund turnieju z wygenerowaniem par zawodników (partii)
      */
     public function store(Turniej $turniej, Runda $runda)
     {
+        Gate::authorize('update', [$runda, $turniej]);
+
         abort_unless($runda->turniej_id === $turniej->id, 404);
 
         $poprzedniaRunda = $this->poprzedniaRunda($turniej, $runda);
@@ -76,7 +150,37 @@ class RundaController extends Controller
             Parowanie - 1 zawodnik z górnej połowy z 1 zawodnikiem z dolnej połowy, 2 z górnej z 2 z dolnej itd.
             Kolor - losowy dla pierwszej pary, naprzemiennie dla pozostałych par
         */
-        DB::transaction(function () use ($zawodnicy, $runda) {
+        DB::transaction(function () use ($zawodnicy, $runda, $turniej) {
+            $wolnyLos = null;
+
+            if ($zawodnicy->count() % 2 !== 0) {
+                $poprzednieWolneLosy = Runda::query()
+                    ->where('turniej_id', $turniej->id)
+                    ->whereNotNull('wolny_los_zawodnik_id')
+                    ->pluck('wolny_los_zawodnik_id');
+
+                $kandydaci = TurniejZawodnik::query()
+                    ->where('turniej_zawodnik.turniej_id', $turniej->id)
+                    ->join('users', 'turniej_zawodnik.zawodnik_id', '=', 'users.id')
+                    ->orderBy('turniej_zawodnik.punkty')
+                    ->orderBy('users.pzszach_ranking')
+                    ->orderByDesc('turniej_zawodnik.id')
+                    ->select('turniej_zawodnik.*');
+
+                $wolnyLos = (clone $kandydaci)
+                    ->when(
+                        $poprzednieWolneLosy->isNotEmpty(),
+                        fn ($query) => $query->whereNotIn('turniej_zawodnik.zawodnik_id', $poprzednieWolneLosy)
+                    )
+                    ->first() ?? $kandydaci->firstOrFail();
+
+                $zawodnicy = $zawodnicy
+                    ->reject(fn (TurniejZawodnik $zawodnik) => $zawodnik->zawodnik_id === $wolnyLos->zawodnik_id)
+                    ->values();
+
+                $wolnyLos->increment('punkty');
+            }
+
             $liczbaPartii = intdiv($zawodnicy->count(), 2);
             $gornaPolowa = $zawodnicy->slice(0, $liczbaPartii)->values();
             $dolnaPolowa = $zawodnicy->slice($liczbaPartii, $liczbaPartii)->values();
@@ -96,11 +200,10 @@ class RundaController extends Controller
                 $kolorBialych === 0 ? $kolorBialych = 1 : $kolorBialych = 0;
             }
 
-            if ($zawodnicy->count() % 2 !== 0) {
-                // $zawodnicy->last()->increment('punkty'); zapisać np. w rundach
-            }
-
-            $runda->update(['status' => RundaStatus::Przygotowana]);
+            $runda->update([
+                'status' => RundaStatus::Przygotowana,
+                'wolny_los_zawodnik_id' => $wolnyLos?->zawodnik_id,
+            ]);
         });
 
         return redirect()->route('rundy.show', ['turniej' => $turniej->id, 'runda' => $runda->id])
@@ -108,7 +211,7 @@ class RundaController extends Controller
     }
 
     /**
-     * Display the specified resource.
+     * Widok dla poszczególnych rund turnieju
      */
     public function show(Turniej $turniej, ?Runda $runda = null)
     {
@@ -138,6 +241,7 @@ class RundaController extends Controller
             ->select('turniej_zawodnik.*')
             ->get();
         $partie = $runda->partie()->with(['bialeZawodnik', 'czarneZawodnik'])->orderBy('stolik')->get();
+        $runda->loadMissing('wolnyLosZawodnik');
 
         return view('rundy.show', [
             'turniej' => $turniej,
@@ -150,8 +254,13 @@ class RundaController extends Controller
         ]);
     }
 
+    /**
+     * Rozpoczęcie poszczególnych rund turnieju
+     */
     public function begin(Turniej $turniej, Runda $runda)
     {
+        Gate::authorize('update', [$runda, $turniej]);
+
         abort_unless($runda->turniej_id === $turniej->id, 404);
 
         $poprzedniaRunda = $this->poprzedniaRunda($turniej, $runda);
@@ -167,8 +276,13 @@ class RundaController extends Controller
             ->with('success', 'Runda została rozpoczęta pomyślnie.');
     }
 
+     /**
+     * Zakończenie poszczególnych rund turnieju (aktualizacja wyników partii)
+     */
     public function finish(Turniej $turniej, Runda $runda)
     {
+        Gate::authorize('update', [$runda, $turniej]);
+
         abort_unless($runda->turniej_id === $turniej->id, 404);
 
         $error = DB::transaction(function () use ($turniej, $runda) {

@@ -9,7 +9,7 @@ use Illuminate\Http\Request;
 class TytulController extends Controller
 {
     /**
-     * Display a listing of the resource.
+     * Widok poszczególnych tytułów zawodnika
      */
     public function index(User $zawodnik)
     {
