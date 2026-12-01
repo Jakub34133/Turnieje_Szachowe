@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [TurniejController::class, 'index'])->name('home');
 Route::get('turnieje', [TurniejController::class, 'index'])->name('turnieje.index');
 Route::get('turnieje/{turniej}/show', [TurniejController::class, 'show'])->name('turnieje.show');
-Route::get('turnieje/{turniej}/wyniki', [ZawodnikController::class, 'index'])->name('zawodnicy.index');
+Route::get('turnieje/{turniej}/wyniki', [RundaController::class, 'index'])->name('zawodnicy.index');
 Route::get('turnieje/{turniej}/rundy/{runda?}', [RundaController::class, 'show'])->name('rundy.show');
 
 // Publiczne profile użytkowników
@@ -38,7 +38,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('turnieje/{turniej}/zgloszenia/{zgloszenie}/reject', [ZgloszenieController::class, 'reject'])->name('turnieje.zgloszenia.reject');
 
     // Akcje modyfikujące rundy i partie
-    Route::post('turnieje/{turniej}/rundy/{runda}/create', [RundaController::class, 'store'])->name('rundy.store');
+    Route::post('turnieje/{turniej}/rundy/{runda}/store', [RundaController::class, 'store'])->name('rundy.store');
     Route::patch('turnieje/{turniej}/rundy/{runda}/begin', [RundaController::class, 'begin'])->name('rundy.begin');
     Route::patch('turnieje/{turniej}/rundy/{runda}/finish', [RundaController::class, 'finish'])->name('rundy.finish');
 
