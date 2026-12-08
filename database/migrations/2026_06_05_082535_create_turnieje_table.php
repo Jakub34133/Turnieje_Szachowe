@@ -36,7 +36,8 @@ return new class extends Migration
             $table->string('komunikat_path')->nullable();
 
             // Ograniczenia
-            $table->integer('limit_wiek')->nullable();
+            $table->integer('limit_wiek_od')->nullable();
+            $table->integer('limit_wiek_do')->nullable();
             $table->integer('limit_ranking_od')->nullable();
             $table->integer('limit_ranking_do')->nullable();
             $table->enum('limit_plec', ['M', 'K'])->nullable();

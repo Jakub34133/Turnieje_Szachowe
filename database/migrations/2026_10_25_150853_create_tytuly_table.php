@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\TytulTypEnum;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -14,11 +15,14 @@ return new class extends Migration
         Schema::create('tytuly', function (Blueprint $table) {
             $table->id();
             $table->timestamps();
-
-            $table->foreignId('zawodnik_id')->constrained('users')->onDelete('cascade');
-            $table->string('tytul_typ'); // (kategoria_krajowa, tytul_fide)
-            $table->string('nazwa'); // (np. Kategoria I, IM, GM)
-            $table->date('data_nadania');
+            $table->string('nazwa')->unique();
+            $table->string('oznaczenie')->unique();
+            $table->enum('typ', array_map(
+                fn (TytulTypEnum $typ): string => $typ->value,
+                TytulTypEnum::cases()
+            ));
+            $table->integer('norma_kobiet')->nullable();
+            $table->integer('norma_mezczyzn')->nullable();
         });
     }
 

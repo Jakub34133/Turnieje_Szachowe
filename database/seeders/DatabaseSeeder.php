@@ -18,6 +18,7 @@ class DatabaseSeeder extends Seeder
             RolesAndPermissionsSeeder::class,
             UserSeeder::class,
             TytulSeeder::class,
+            TytulZawodnikSeeder::class,
             TurniejStatusSeeder::class,
             TurniejSeeder::class,
             RundaSeeder::class,

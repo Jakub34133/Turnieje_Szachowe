@@ -10,7 +10,8 @@ class TurniejSedzia extends Model
 
     protected $fillable = [
         'turniej_id',
-        'sedzia_id'
+        'sedzia_id',
+        'status',
     ];
 
     public function turniej()

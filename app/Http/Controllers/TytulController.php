@@ -13,7 +13,9 @@ class TytulController extends Controller
      */
     public function index(User $zawodnik)
     {
-        $tytuly = Tytul::where("zawodnik_id", $zawodnik->id)->orderBy("data_nadania","desc")->get();
+        $tytuly = $zawodnik->tytuly()
+            ->orderByPivot('data_nadania', 'desc')
+            ->get();
 
         return view('tytuly.index', [
             'tytuly' => $tytuly,

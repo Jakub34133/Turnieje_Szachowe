@@ -24,7 +24,8 @@ class Turniej extends Model
         'opis',
         'komunikat_path',
         'limit_plec',
-        'limit_wiek',
+        'limit_wiek_od',
+        'limit_wiek_do',
         'limit_ranking_od',
         'limit_ranking_do',
         'limit_klub',
@@ -36,6 +37,8 @@ class Turniej extends Model
     {
         return [
             'rodzaj_szachow' => RodzajSzachow::class,
+            'data_rozpoczecia' => 'date',
+            'data_zakonczenia' => 'date',
         ];
     }
 
@@ -57,5 +60,10 @@ class Turniej extends Model
     public function rundy()
     {
         return $this->hasMany(Runda::class, 'turniej_id')->orderBy('numer');
+    }
+
+    public function sedziowie()
+    {
+        return $this->hasMany(TurniejSedzia::class, 'turniej_id');
     }
 }

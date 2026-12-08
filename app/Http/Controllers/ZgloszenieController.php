@@ -19,7 +19,7 @@ class ZgloszenieController extends Controller
         Gate::authorize('viewAny', [Zgloszenie::class, $turniej]);
 
         $request = request();
-        $zgloszenia = $turniej->zgloszenia()->with(['zawodnik', 'status'])
+        $zgloszenia = $turniej->zgloszenia()->with(['zawodnik.tytuly', 'status'])
             ->when($request->filled('nazwa'), function ($query) use ($request) {
                 $query->where(function ($q) use ($request) {
                     $q->whereHas('zawodnik', function ($q2) use ($request) {

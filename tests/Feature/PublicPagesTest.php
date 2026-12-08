@@ -47,7 +47,9 @@ class PublicPagesTest extends TestCase
 
         $this->get(route('turnieje.index'))
             ->assertOk()
-            ->assertSee('Turnieje Szachowe');
+            ->assertSee('Turnieje Szachowe')
+            ->assertSee('01.12.2026')
+            ->assertDontSee('00:00:00');
 
         $this->get(route('turnieje.show', $turniej))
             ->assertOk()
@@ -59,7 +61,7 @@ class PublicPagesTest extends TestCase
             ->assertSee('Runda 1')
             ->assertSee('Zaloguj się');
 
-        $this->get(route('zawodnicy.index', $turniej))
+        $this->get(route('rundy.index', $turniej))
             ->assertOk()
             ->assertSee('Lista startowa')
             ->assertSee('Zaloguj się');

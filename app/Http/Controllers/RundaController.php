@@ -59,7 +59,7 @@ class RundaController extends Controller
             $zawodnicy = TurniejZawodnik::query()
                 ->where('turniej_zawodnik.turniej_id', $turniej->id)
                 ->join('users', 'turniej_zawodnik.zawodnik_id', '=', 'users.id')
-                ->with('zawodnik')
+                ->with('zawodnik.tytuly')
                 ->orderByDesc('users.pzszach_ranking')
                 ->select('turniej_zawodnik.*')
                 ->get();
@@ -68,7 +68,7 @@ class RundaController extends Controller
                 ->where('turniej_zawodnik_historia.turniej_id', $turniej->id)
                 ->where('turniej_zawodnik_historia.runda_id', $wybranaRunda->id)
                 ->join('users', 'turniej_zawodnik_historia.zawodnik_id', '=', 'users.id')
-                ->with('zawodnik')
+                ->with('zawodnik.tytuly')
                 ->orderByDesc('punkty_historia')
                 ->orderByDesc('users.pzszach_ranking')
                 ->select('turniej_zawodnik_historia.*')
@@ -82,7 +82,7 @@ class RundaController extends Controller
             : ($poprzedniaRunda?->numer ?? 0);
         $numerNastepnejRundy = $nastepnaRunda?->numer;
 
-        return view('zawodnicy.index', [
+        return view('rundy.index', [
             'turniej' => $turniej,
             'listaStartowa' => $listaStartowa,
             'wybranaRunda' => $wybranaRunda,
@@ -91,14 +91,6 @@ class RundaController extends Controller
             'numerNastepnejRundy' => $numerNastepnejRundy,
             'turniejZawodnik' => $zawodnicy,
         ]);
-    }
-
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
     }
 
     /**
@@ -360,27 +352,4 @@ class RundaController extends Controller
             ->first();
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(Runda $runda)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, Runda $runda)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(Runda $runda)
-    {
-        //
-    }
 }

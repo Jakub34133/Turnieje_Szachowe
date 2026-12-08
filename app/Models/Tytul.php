@@ -2,20 +2,32 @@
 
 namespace App\Models;
 
+use App\Enums\TytulTypEnum;
 use Illuminate\Database\Eloquent\Model;
 
 class Tytul extends Model
 {
     protected $table = "tytuly";
     protected $fillable = [
-        'zawodnik_id',
-        'tytul_typ',
         'nazwa',
-        'data_nadania',
+        'oznaczenie',
+        'typ',
+        'norma_kobiet',
+        'norma_mezczyzn'
     ];
 
-    public function zawodnik()
+    protected function casts(): array
     {
-        return $this->belongsTo(User::class, 'zawodnik_id');
+        return [
+            'typ' => TytulTypEnum::class,
+        ];
+    }
+
+    public function zawodnicy()
+    {
+        return $this->belongsToMany(User::class, 'tytul_zawodnik', 'tytul_id', 'zawodnik_id')
+            ->using(TytulZawodnik::class)
+            ->withPivot('data_nadania')
+            ->withTimestamps();
     }
 }

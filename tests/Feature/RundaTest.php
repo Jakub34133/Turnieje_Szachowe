@@ -196,13 +196,13 @@ class RundaTest extends TestCase
         }
 
         $this->actingAs($organizator)
-            ->get(route('zawodnicy.index', [$turniej]).'?runda=1')
+            ->get(route('rundy.index', [$turniej]).'?runda=1')
             ->assertOk()
             ->assertSee('Wyniki po rundzie 1')
             ->assertSeeInOrder([$zawodnikA->name, '0', '½', $zawodnikB->name, '0']);
 
         $this->actingAs($organizator)
-            ->get(route('zawodnicy.index', [$turniej]))
+            ->get(route('rundy.index', [$turniej]))
             ->assertOk()
             ->assertSee('Wyniki po rundzie 2')
             ->assertSeeInOrder([$zawodnikA->name, '1', '½']);
@@ -226,11 +226,11 @@ class RundaTest extends TestCase
         }
 
         $this->actingAs($organizator)
-            ->get(route('zawodnicy.index', [$turniej]).'?runda=2')
+            ->get(route('rundy.index', [$turniej]).'?runda=2')
             ->assertOk()
             ->assertSee('Jeszcze nie ma wyników dla tej rundy')
-            ->assertSee(route('zawodnicy.index', [$turniej, 'runda' => 1]))
-            ->assertSee(route('zawodnicy.index', [$turniej, 'runda' => 3]));
+            ->assertSee(route('rundy.index', [$turniej, 'runda' => 1]))
+            ->assertSee(route('rundy.index', [$turniej, 'runda' => 3]));
     }
 
     public function test_starting_list_is_available_before_rounds_and_signups_exist(): void
@@ -239,7 +239,7 @@ class RundaTest extends TestCase
         $turniej = $this->createTournament($organizator);
 
         $this->actingAs($organizator)
-            ->get(route('zawodnicy.index', $turniej))
+            ->get(route('rundy.index', $turniej))
             ->assertOk()
             ->assertSee('Lista startowa')
             ->assertSee('Jeszcze nie ma zgłoszonych zawodników');
@@ -266,7 +266,7 @@ class RundaTest extends TestCase
         ]);
 
         $this->actingAs($organizator)
-            ->get(route('zawodnicy.index', [$turniej, 'runda' => 0]))
+            ->get(route('rundy.index', [$turniej, 'runda' => 0]))
             ->assertOk()
             ->assertSee('Lista startowa')
             ->assertSeeInOrder([$wyzszyRanking->name, $nizszyRanking->name])

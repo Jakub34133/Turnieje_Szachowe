@@ -127,11 +127,20 @@
                     </p>
 
                     <p class="p-2 m-2 gap-2 grid items-center whitespace-nowrap overflow-x-auto glass-2">
-                        <label for="limit_wiek" class="inline-flex items-center gap-1 text-main uppercase text-sm font-black">
-                            <flux:icon.question-mark-circle class="text-main" /> Limit wieku (lata)
+                        <label for="limit_wiek_od" class="inline-flex items-center gap-1 text-main uppercase text-sm font-black">
+                            <flux:icon.question-mark-circle class="text-main" /> Wiek od (lata)
                         </label>
-                        <input value="{{ old('limit_wiek') }}" type="number" min="1" name="limit_wiek"
-                            id="limit_wiek" placeholder="Brak ograniczeń"
+                        <input value="{{ old('limit_wiek_od') }}" type="number" min="1" name="limit_wiek_od"
+                            id="limit_wiek_od" placeholder="Brak dolnego limitu"
+                            class="w-full px-4 py-2 border rounded-full bg-black/20 border-white/20">
+                    </p>
+
+                    <p class="p-2 m-2 gap-2 grid items-center whitespace-nowrap overflow-x-auto glass-2">
+                        <label for="limit_wiek_do" class="inline-flex items-center gap-1 text-main uppercase text-sm font-black">
+                            <flux:icon.question-mark-circle class="text-main" /> Wiek do (lata)
+                        </label>
+                        <input value="{{ old('limit_wiek_do') }}" type="number" min="1" name="limit_wiek_do"
+                            id="limit_wiek_do" placeholder="Brak górnego limitu"
                             class="w-full px-4 py-2 border rounded-full bg-black/20 border-white/20">
                     </p>
 

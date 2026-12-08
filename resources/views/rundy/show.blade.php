@@ -15,7 +15,7 @@
             <a href="{{ route('turnieje.show', $turniej) }}" class="glass-off grow whitespace-nowrap p-2">
                 Komunikat
             </a>
-            <a href="{{ route('zawodnicy.index', [$turniej]) }}" class="glass-off grow whitespace-nowrap p-2">
+            <a href="{{ route('rundy.index', [$turniej]) }}" class="glass-off grow whitespace-nowrap p-2">
                 Wyniki
             </a>
             <a href="{{ route('rundy.show', [$turniej]) }}" class="glass grow whitespace-nowrap p-2" style="border-bottom: none">
@@ -31,6 +31,9 @@
                     Zgłoszenia
                 </a>
             @endcan
+            <a href="{{ route('turnieje.sedziowie.index', $turniej) }}" class="glass-off grow whitespace-nowrap p-2">
+                Sędziowie
+            </a>
         </nav>
         <div class="p-4 flex w-full flex-1 flex-col glass" style="border-top: none;">
 

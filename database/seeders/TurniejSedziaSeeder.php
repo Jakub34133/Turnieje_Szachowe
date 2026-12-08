@@ -19,6 +19,8 @@ class TurniejSedziaSeeder extends Seeder
             TurniejSedzia::updateOrCreate([
                 'turniej_id' => $turniej->getKey(),
                 'sedzia_id' => User::query()->where('email', 'sedzia@turnieje.pl')->first()->getKey()
+            ], [
+                'status' => 'zaakceptowane',
             ]);
         });
     }
