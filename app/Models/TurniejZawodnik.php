@@ -12,6 +12,7 @@ class TurniejZawodnik extends Model
         'turniej_id',
         'zawodnik_id',
         'punkty',
+        'punkty_pomocnicze'
     ];
 
     public function turniej()

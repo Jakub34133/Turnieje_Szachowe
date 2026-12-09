@@ -11,7 +11,11 @@
 
         <div class="p-4 flex w-full flex-1 flex-col glass" style="border-top: none;">
 
-            <h1 class="m-2 p-2 text-2xl font-bold tracking-tight">{{ $zawodnik->name }}</h1>
+
+            <h1 class="m-2 p-2 text-2xl font-bold tracking-tight flex items-center">
+                <span class="mr-2">{{ $zawodnik->name }}</span>
+                <x-tytul oznaczenie="{{ $zawodnik->najnowszyTytul()?->oznaczenie }}" />
+            </h1>
             <h2 class="m-2 p-2 pt-0 mt-0 text-l text-gray-300 tracking-tight">Dane ogólne</h2>
 
             {{-- <p class="p-2 m-2 grid items-center justify-items-center whitespace-nowrap overflow-x-auto glass-header ">

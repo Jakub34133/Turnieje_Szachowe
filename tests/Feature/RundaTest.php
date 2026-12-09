@@ -454,6 +454,17 @@ class RundaTest extends TestCase
             'runda_id' => $runda->id,
             'punkty_historia' => '0.5',
         ]);
+        $this->assertDatabaseHas('turniej_zawodnik', [
+            'turniej_id' => $turniej->id,
+            'zawodnik_id' => $players[0]->id,
+            'punkty_pomocnicze' => '0.5',
+        ]);
+        $this->assertDatabaseHas('turniej_zawodnik_historia', [
+            'turniej_id' => $turniej->id,
+            'zawodnik_id' => $players[0]->id,
+            'runda_id' => $runda->id,
+            'punkty_pomocnicze_historia' => '0.5',
+        ]);
         $expectedScores = [0.5, 0.5, 1, 0];
         $getScores = fn () => $players
             ->map(fn (User $player) => (float) TurniejZawodnik::where('turniej_id', $turniej->id)

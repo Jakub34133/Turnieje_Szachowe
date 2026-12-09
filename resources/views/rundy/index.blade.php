@@ -28,7 +28,7 @@
         </nav>
         <div class="p-4 flex w-full flex-1 flex-col glass" style="border-top: none;">
 
-            <div class="flex gap-2 items-center">
+            <div class="m-4 flex gap-2 items-center">
                 @if ($numerPoprzedniejRundy !== null)
                     <a href="{{ route('rundy.index', [$turniej, 'runda' => $numerPoprzedniejRundy]) }}"
                         aria-label="Poprzednia runda" class="cursor-pointer">
@@ -56,21 +56,7 @@
                 @endif
             </div>
 
-            <form action="{{ route('rundy.index', $turniej) }}" method="GET">
-                <div class="px-4 flex items-center gap-4">
-                    <input type="hidden" name="runda" value="{{ $numerRundy }}">
-                    <p>
-                        <label for="nazwa" class="block mb-2 text-sm font-medium text-gray-300">Zawodnik</label>
-                        <input type="text" id="nazwa" name="nazwa" value="{{ request('nazwa') }}"
-                            placeholder="Nazwa zawodnika"
-                            class="w-full p-2 mb-4 border rounded-lg bg-gray-800 text-white">
-                    </p>
-                    <flux:button type="submit" class="mt-2 w-fit shrink-0 hover:cursor-pointer"
-                        icon="magnifying-glass">
-                        Szukaj
-                    </flux:button>
-                </div>
-            </form>
+            
 
             <div>
                 @if ($listaStartowa && $turniejZawodnik->isEmpty())
@@ -89,9 +75,9 @@
                                 <th class="border-b border-gray-200/20 p-2 text-sm text-gray-300">Miejsce</th>
                                 <th class="border-b border-gray-200/20 p-2 text-sm text-gray-300">Zawodnik</th>
                                 <th class="border-b border-gray-200/20 p-2 text-sm text-gray-300">Ranking PZSzach</th>
-                                <th class="border-b border-gray-200/20 p-2 text-sm text-gray-300">{{--Tytul--}}</th>
                                 @unless ($listaStartowa)
                                     <th class="border-b border-gray-200/20 p-2 text-sm text-gray-300">Punkty</th>
+                                    <th class="border-b border-gray-200/20 p-2 text-sm text-gray-300">Punktacja pomocnicza</th>
                                 @endunless
                             </tr>
                         </thead>
@@ -100,22 +86,26 @@
                                 $miejsce = 1;
                             @endphp
                             @foreach ($turniejZawodnik as $zawodnik)
-                                <tr class="[&:last-child>*]:border-b-0"
-                                    class="hover:bg-gray-700 {{ request('nazwa') && str_contains(strtolower($zawodnik->zawodnik->name), strtolower(request('nazwa'))) ? 'bg-gray-500' : '' }}">
+                                <tr class="[&:last-child>*]:border-b-0  
+                                     {{ $zawodnik->zawodnik->id == auth()->user()->id ? 'bg-main/40' : 'even:bg-black/20 odd:bg-black/40 hover:bg-main/20'}}">
                                     <td class="border-b border-gray-200/20 p-2 text-sm text-white">{{ $miejsce++ }}</td>
                                     <td class="border-b border-gray-200/20 p-2 text-sm text-white">
                                         <a href="{{ route('zawodnicy.show', $zawodnik->zawodnik) }}">
                                             {{ $zawodnik->zawodnik->name }}
                                         </a>
+                                        <x-tytul oznaczenie="{{ $zawodnik->zawodnik->najnowszyTytul()?->oznaczenie ?? 'Bez Tytułu' }}" />
                                     </td>
                                     <td class="border-b border-gray-200/20 p-2 text-sm text-white">
                                         {{ $zawodnik->zawodnik->pzszach_ranking }}</td>
-                                    <td class="border-b border-gray-200/20 p-2 text-sm text-white">
-                                        {{ $zawodnik->zawodnik->najnowszyTytul()?->nazwa ?? 'Brak' }}</td>
                                     @unless ($listaStartowa) {{-- if(false) --}}
                                         <td class="border-b border-gray-200/20 p-2 text-sm text-white">
                                             {{ floor($zawodnik->punkty_historia) }}
                                             {{ $zawodnik->punkty_historia != floor($zawodnik->punkty_historia) ? '½' : '' }}
+                                        </td>
+
+                                        <td class="border-b border-gray-200/20 p-2 text-sm text-white">
+                                            {{ floor($zawodnik->punkty_pomocnicze_historia) }}
+                                            {{ $zawodnik->punkty_pomocnicze_historia != floor($zawodnik->punkty_pomocnicze_historia) ? '½' : '' }}
                                         </td>
                                     @endunless
                                 </tr>

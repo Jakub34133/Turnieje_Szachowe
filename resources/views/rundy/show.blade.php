@@ -36,8 +36,8 @@
             </a>
         </nav>
         <div class="p-4 flex w-full flex-1 flex-col glass" style="border-top: none;">
-
-            <div class="flex gap-2 items-center">
+            
+            <div class="mx-4 flex gap-2 items-center">
                 @if ($poprzedniaRunda)
                     <a href="{{ route('rundy.show', [$turniej, $poprzedniaRunda]) }}" aria-label="Poprzednia runda"
                         class="cursor-pointer">
@@ -49,7 +49,11 @@
                         <flux:icon.chevron-left />
                     </button>
                 @endif
-                <h1 class="m-2 p-2 text-2xl font-bold tracking-tight">Runda {{ $runda->numer }}</h1>
+                <h1 class="m-2 p-2 text-2xl font-bold tracking-tight">
+                    Runda {{ $runda->numer }}
+                </h1>
+                <x-etykieta podpis="{{ $runda->status->label() }}" />
+
                 @if ($nastepnaRunda)
                     <a href="{{ route('rundy.show', [$turniej, $nastepnaRunda]) }}" aria-label="Następna runda"
                         class="cursor-pointer">
@@ -63,24 +67,8 @@
                 @endif
             </div>
 
-            <form action="{{ route('rundy.show', [$turniej, $runda]) }}" method="GET">
-                <div class="px-4 flex items-center gap-4">
-                    <p>
-                        <label for="nazwa" class="block mb-2 text-sm font-medium text-gray-300">Zawodnik</label>
-                        <input type="text" id="nazwa" name="nazwa" value="{{ request('nazwa') }}"
-                            placeholder="Nazwa zawodnika"
-                            class="w-full p-2 mb-4 border rounded-lg bg-gray-800 text-white">
-                    </p>
-                    <flux:button type="submit" class="mt-2 w-fit shrink-0 hover:cursor-pointer"
-                        icon="magnifying-glass">
-                        Szukaj
-                    </flux:button>
-                </div>
-            </form>
-
             <div>
 
-                <p class="px-4 text-gray-300">Status rundy: {{ $runda->status->label() }}</p>
                 @if ($runda->status === \App\Enums\RundaStatus::NieRozpoczeta)
                     @can('update', [$runda, $turniej])
                         @if ($moznaWygenerowacPary)
@@ -114,12 +102,13 @@
                             </thead>
                             <tbody>
                                 @foreach ($partie as $partia)
-                                    <tr class="[&:last-child>*]:border-b-0" >
+                                    <tr class="[&:last-child>*]:border-b-0 even:bg-black/20 odd:bg-black/40 hover:bg-main/20" >
                                         <td class="border-b border-gray-200/20 p-2 text-sm text-white text-left">
                                             {{ $partia->stolik }}</td>
                                         <td class="border-b border-gray-200/20 p-2 text-sm text-white text-right">
                                             <a href="{{ route('zawodnicy.show', [$partia->bialeZawodnik]) }}">
                                                 {{ $partia->bialeZawodnik->name }}
+                                                <x-tytul oznaczenie="{{ $partia->bialeZawodnik->najnowszyTytul()?->oznaczenie ?? 'Bez tytułu' }}" />  
                                             </a>
                                         </td>
                                         <td class="border-b border-gray-200/20 p-2 text-sm text-white text-center">
@@ -174,6 +163,7 @@
                                         <td class="border-b border-gray-200/20 p-2 text-sm text-white text-left">
                                             <a href="{{ route('zawodnicy.show', [$partia->czarneZawodnik]) }}">
                                                 {{ $partia->czarneZawodnik->name }}
+                                                <x-tytul oznaczenie="{{ $partia->bialeZawodnik->najnowszyTytul()?->oznaczenie ?? 'Bez tytułu' }}" />  
                                             </a>
                                         </td>
                                     </tr>

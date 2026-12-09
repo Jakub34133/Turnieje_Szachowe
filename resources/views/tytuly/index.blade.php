@@ -23,9 +23,7 @@
                     <span class="flex justify-between">
                         <span class="inline-flex items-center gap-1">
                             {{ $tytul->nazwa }} 
-                            <span class="px-2 bg-main rounded-lg text-sm font-bold">
-                                {{ $tytul->oznaczenie }}
-                            </span>
+                            <x-tytul oznaczenie="{{ $tytul->oznaczenie }}" />
                         </span>
                         
                         <span class="inline-flex items-baseline-last gap-1 text-gray-400">

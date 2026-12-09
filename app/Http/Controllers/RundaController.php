@@ -70,6 +70,7 @@ class RundaController extends Controller
                 ->join('users', 'turniej_zawodnik_historia.zawodnik_id', '=', 'users.id')
                 ->with('zawodnik.tytuly')
                 ->orderByDesc('punkty_historia')
+                ->orderByDesc('punkty_pomocnicze_historia')
                 ->orderByDesc('users.pzszach_ranking')
                 ->select('turniej_zawodnik_historia.*')
                 ->get();
@@ -127,6 +128,8 @@ class RundaController extends Controller
 
         $zawodnicy = TurniejZawodnik::where('turniej_id', $turniej->id)
             ->join('users', 'turniej_zawodnik.zawodnik_id', '=', 'users.id')
+            ->orderByDesc('turniej_zawodnik.punkty')
+            ->orderByDesc('turniej_zawodnik.punkty_pomocnicze')
             ->when($rankingColumn !== null, fn ($query) => $query->orderByDesc($rankingColumn))
             ->orderBy('turniej_zawodnik.id')
             ->select('turniej_zawodnik.*')
@@ -229,6 +232,7 @@ class RundaController extends Controller
             ->join('users', 'turniej_zawodnik.zawodnik_id', '=', 'users.id')
             ->with('zawodnik')
             ->orderByDesc('punkty')
+            ->orderByDesc('punkty_pomocnicze')
             ->orderByDesc('users.pzszach_ranking')
             ->select('turniej_zawodnik.*')
             ->get();
@@ -320,13 +324,19 @@ class RundaController extends Controller
             }
 
             $turniejZawodnicy = TurniejZawodnik::query()->where('turniej_id', $turniej->id)->get();
+            $punktyPrzeciwnikow = $this->obliczFullBuchholz($turniej, $turniejZawodnicy);
 
             foreach ($turniejZawodnicy as $turniejZawodnik) {
+                $turniejZawodnik->update([
+                    'punkty_pomocnicze' => $punktyPrzeciwnikow[$turniejZawodnik->zawodnik_id] ?? 0,
+                ]);
+
                 TurniejZawodnikHistoria::create([
                     'turniej_id' => $turniej->id,
                     'zawodnik_id' => $turniejZawodnik->zawodnik_id,
                     'runda_id' => $runda->id,
                     'punkty_historia' => $turniejZawodnik->punkty,
+                    'punkty_pomocnicze_historia' => $punktyPrzeciwnikow[$turniejZawodnik->zawodnik_id] ?? 0,
                 ]);
             }
 
@@ -341,6 +351,44 @@ class RundaController extends Controller
 
         return redirect()->route('rundy.show', [$turniej, $runda])
             ->with('success', 'Runda została zakończona, a punkty zawodników zaktualizowane.');
+    }
+
+    private function obliczFullBuchholz(Turniej $turniej, $turniejZawodnicy): array
+    {
+        $punktyZawodnikow = $turniejZawodnicy
+            ->mapWithKeys(fn (TurniejZawodnik $zawodnik) => [
+                $zawodnik->zawodnik_id => (float) $zawodnik->punkty,
+            ]);
+
+        $buchholz = $turniejZawodnicy
+            ->mapWithKeys(fn (TurniejZawodnik $zawodnik) => [
+                $zawodnik->zawodnik_id => 0.0,
+            ]);
+
+        $rundy = Runda::query()
+            ->where('turniej_id', $turniej->id)
+            ->with('partie')
+            ->get();
+
+        foreach ($rundy as $runda) {
+            foreach ($runda->partie as $partia) {
+                $bialeId = $partia->biale_zawodnik_id;
+                $czarneId = $partia->czarne_zawodnik_id;
+
+                if ($bialeId === null || $czarneId === null) {
+                    continue;
+                }
+
+                if ($buchholz->has($bialeId)) {
+                    $buchholz[$bialeId] += $punktyZawodnikow[$czarneId] ?? 0;
+                }
+                if ($buchholz->has($czarneId)) {
+                    $buchholz[$czarneId] += $punktyZawodnikow[$bialeId] ?? 0;
+                }
+            }
+        }
+
+        return $buchholz->all();
     }
 
     private function poprzedniaRunda(Turniej $turniej, Runda $runda): ?Runda

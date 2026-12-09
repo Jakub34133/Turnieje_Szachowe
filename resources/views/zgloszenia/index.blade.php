@@ -76,13 +76,12 @@
                                 <form action={{ route('zawodnicy.show', $zgloszenie->zawodnik) }} method="GET">
                                     <button type="submit" class="inline-flex items-center gap-1 cursor-pointer">
                                         <flux:icon.user-circle class="text-main" /> {{ $zgloszenie->zawodnik->name }}
+                                        <x-tytul oznaczenie="{{ $zgloszenie->zawodnik->najnowszyTytul()?->oznaczenie ?? 'Bez Tytułu' }}" />
                                     </button>
                                 </form>
                                 
                                 <span class="inline-flex items-center gap-1 text-gray-400"> &lpar;ranking:
-                                    {{ $zgloszenie->zawodnik->pzszach_ranking }},</span>
-                                <span class="inline-flex items-center gap-1 text-gray-400"> tytuł:
-                                    {{ $zgloszenie->zawodnik->najnowszyTytul()?->nazwa ?? 'Brak' }}&rpar;</span>
+                                    {{ $zgloszenie->zawodnik->pzszach_ranking }}&rpar;</span>
                             </p>
                             <p class="pt-1 text-gray-300 flex items-center gap-3 overflow-x-auto">
                                 <span class="inline-flex items-center gap-1"> {{ $zgloszenie->komentarz }}</span>

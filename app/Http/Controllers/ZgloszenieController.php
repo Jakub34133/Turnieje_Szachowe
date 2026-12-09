@@ -139,6 +139,7 @@ class ZgloszenieController extends Controller
             'turniej_id' => $turniej->id,
             'zawodnik_id' => $zgloszenie->zawodnik_id,
             'punkty' => 0,
+            'punkty_pomocnicze' => 0
         ]);
 
         return redirect()->back()->with('success', 'Zgłoszenie zostało zatwierdzone.');
