@@ -168,6 +168,26 @@ class ZawodnikManagementTest extends TestCase
             ->assertSessionHasErrors('per_page');
     }
 
+    public function test_administrator_cannot_remove_own_administrator_role(): void
+    {
+        foreach (RoleEnum::cases() as $role) {
+            Role::findOrCreate($role->value, 'web');
+        }
+
+        $administrator = $this->createUserWithRole(RoleEnum::Administrator);
+
+        $this->actingAs($administrator)
+            ->patch(route('zawodnicy.update', $administrator), [
+                'pzszach_id' => null,
+                'fide_id' => null,
+                'klubowicz' => '0',
+                'roles' => [RoleEnum::Organizator->value],
+            ])
+            ->assertSessionHasErrors('roles');
+
+        $this->assertTrue($administrator->fresh()->hasRole(RoleEnum::Administrator->value));
+    }
+
     private function createUserWithRole(RoleEnum $role): User
     {
         $user = User::factory()->create();

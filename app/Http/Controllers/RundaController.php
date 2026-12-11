@@ -353,6 +353,10 @@ class RundaController extends Controller
             ->with('success', 'Runda została zakończona, a punkty zawodników zaktualizowane.');
     }
 
+    /**
+     * Obliczenie punktacji pomocniczej
+     * metoda Full Buchholz - sumuje wszystkie punkty zdobyte przez przeciwników
+     */
     private function obliczFullBuchholz(Turniej $turniej, $turniejZawodnicy): array
     {
         $punktyZawodnikow = $turniejZawodnicy

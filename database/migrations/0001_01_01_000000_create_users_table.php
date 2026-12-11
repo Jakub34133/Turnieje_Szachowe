@@ -23,10 +23,10 @@ return new class extends Migration
             $table->string('plec');
             $table->date('data_urodzenia');
 
-            $table->integer('fide_ranking_klasyczny')->default(0);
-            $table->integer('fide_ranking_szybkie')->default(0);
-            $table->integer('fide_ranking_blyskawiczne')->default(0);
-            $table->integer('pzszach_ranking')->default(0);
+            $table->integer('fide_ranking_klasyczny')->default(1000);
+            $table->integer('fide_ranking_szybkie')->default(1000);
+            $table->integer('fide_ranking_blyskawiczne')->default(1000);
+            $table->integer('pzszach_ranking')->default(1000);
 
             $table->string('fide_id')->nullable();
             $table->string('pzszach_id')->nullable();

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\RoleEnum;
 use App\Models\Turniej;
 use App\Models\TurniejSedzia;
+use App\Models\TurniejZawodnik;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -37,7 +38,13 @@ class SedziaController extends Controller
                         ->whereIn('status', ['zaproszenie_wyslane', 'zaakceptowane']);
                 })
                 ->orderBy('name')
-                ->get();
+                ->get()
+                ->reject(fn (User $sedzia) => (int) $sedzia->getKey() === (int) $turniej->organizator_id
+                    || TurniejZawodnik::query()
+                        ->where('turniej_id', $turniej->getKey())
+                        ->where('zawodnik_id', $sedzia->getKey())
+                        ->exists()
+                );
         } elseif (auth()->check() && auth()->user()->hasRole(RoleEnum::Sedzia->value)) {
             $judgeInvitation = $turniej->sedziowie()
                 ->where('sedzia_id', auth()->id())
@@ -66,6 +73,10 @@ class SedziaController extends Controller
         $sedzia = User::role(RoleEnum::Sedzia->value)
             ->findOrFail($validated['sedzia_id']);
 
+        if ((int) $sedzia->getKey() === (int) $turniej->organizator_id) {
+            return redirect()->back()->with('error', 'Organizator turnieju nie może być jednocześnie jego sędzią.');
+        }
+
         $existing = TurniejSedzia::where('turniej_id', $turniej->getKey())
             ->where('sedzia_id', $sedzia->getKey())
             ->first();
@@ -88,6 +99,21 @@ class SedziaController extends Controller
     public function accept(Turniej $turniej, User $sedzia)
     {
         $this->authorizeInvitationOwner($turniej, $sedzia);
+
+        $acceptedAsPlayer = TurniejZawodnik::query()
+            ->where('turniej_id', $turniej->getKey())
+            ->where('zawodnik_id', $sedzia->getKey())
+            ->exists();
+
+        if ($acceptedAsPlayer) {
+            return redirect()->back()
+                ->with('error', 'Nie możesz zaakceptować zaproszenia jako sędzia, gdy jesteś już potwierdzony jako zawodnik tego turnieju.');
+        }
+
+        if ((int) $sedzia->getKey() === (int) $turniej->organizator_id) {
+            return redirect()->back()
+                ->with('error', 'Organizator turnieju nie może zostać jego sędzią.');
+        }
 
         $invitation = $this->pendingInvitation($turniej, $sedzia);
         $invitation->update(['status' => 'zaakceptowane']);

@@ -4,6 +4,12 @@
 <x-layouts::app :title="__('Dodaj zgłoszenie')">
     <div class="flex h-full w-full flex-1 flex-col gap-4 rounded-xl">
 
+        @if (session('error'))
+            <div class="mx-4 rounded-lg border border-red-500/50 bg-red-500/10 px-4 py-3 text-sm text-red-200" role="alert">
+                {{ session('error') }}
+            </div>
+        @endif
+
         @if($zgloszenie?->status?->nazwa === 'wysłane')
             <div class="mx-4 rounded-lg border border-emerald-500 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-100">
                 Twoje zgłoszenie zostało wysłane

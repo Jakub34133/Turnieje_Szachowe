@@ -66,12 +66,23 @@ class ZawodnikController extends Controller
             ))],
         ]);
 
+        $roles = $validated['roles'] ?? [];
+        $isRemovingOwnAdministratorRole = (int) auth()->id() === (int) $user->getKey()
+            && $user->hasRole(RoleEnum::Administrator->value)
+            && ! in_array(RoleEnum::Administrator->value, $roles, true);
+
+        if ($isRemovingOwnAdministratorRole) {
+            return redirect()->back()->withErrors([
+                'roles' => 'Nie możesz odebrać sobie roli administratora.',
+            ]);
+        }
+
         $user->update([
             'pzszach_id' => $validated['pzszach_id'] ?? null,
             'fide_id' => $validated['fide_id'] ?? null,
             'klubowicz' => $validated['klubowicz'],
         ]);
-        $user->syncRoles($validated['roles'] ?? []);
+        $user->syncRoles($roles);
 
         return redirect()
             ->route('zawodnicy.index')

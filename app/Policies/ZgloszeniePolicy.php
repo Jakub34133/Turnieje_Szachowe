@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Enums\RoleEnum;
 use App\Models\Turniej;
+use App\Models\TurniejSedzia;
 use App\Models\User;
 use App\Models\Zgloszenie;
 
@@ -30,7 +31,13 @@ class ZgloszeniePolicy
      */
     public function create(User $user, Turniej $turniej): bool
     {
-        return $user->hasRole(RoleEnum::Zawodnik->value);
+        return $user->hasRole(RoleEnum::Zawodnik->value)
+            && (int) $turniej->organizator_id !== (int) $user->getKey()
+            && ! TurniejSedzia::query()
+                ->where('turniej_id', $turniej->getKey())
+                ->where('sedzia_id', $user->getKey())
+                ->where('status', 'zaakceptowane')
+                ->exists();
     }
 
     /**

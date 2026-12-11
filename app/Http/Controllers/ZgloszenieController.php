@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Turniej;
+use App\Models\TurniejSedzia;
 use App\Models\TurniejZawodnik;
 use App\Models\Zgloszenie;
 use App\Models\ZgloszenieStatus;
@@ -67,11 +68,37 @@ class ZgloszenieController extends Controller
      */
     public function store(Request $request, Turniej $turniej)
     {
+        $user = auth()->user();
+
+        if ($user && (int) $turniej->organizator_id === (int) $user->getKey()) {
+            return redirect()->route('turnieje.show', $turniej)
+                ->with('error', 'Organizator nie może zgłosić się do turnieju, który sam utworzył.');
+        }
+
+        if ($user && TurniejSedzia::query()
+            ->where('turniej_id', $turniej->getKey())
+            ->where('sedzia_id', $user->getKey())
+            ->where('status', 'zaakceptowane')
+            ->exists()) {
+            return redirect()->route('turnieje.show', $turniej)
+                ->with('error', 'Nie możesz zgłosić się jako zawodnik, gdy zostałeś zatwierdzony jako sędzia tego turnieju.');
+        }
+
         Gate::authorize('create', [Zgloszenie::class, $turniej]);
 
         $validatedData = $request->validate([
             'komentarz' => 'nullable|string',
         ]);
+
+        $existingApplication = Zgloszenie::where('turniej_id', $turniej->getKey())
+            ->where('zawodnik_id', $user->getKey())
+            ->whereHas('status', fn ($query) => $query->whereIn('nazwa', ['wysłane', 'zatwierdzone']))
+            ->exists();
+
+        if ($existingApplication) {
+            return redirect()->route('turnieje.show', $turniej)
+                ->with('error', 'Masz już aktywne zgłoszenie do tego turnieju.');
+        }
 
         $validatedData['zawodnik_id'] = auth()->id(); // dodanie obecnego użytkownika jako zawodnika
         $validatedData['status_id'] = ZgloszenieStatus::query()
@@ -122,6 +149,18 @@ class ZgloszenieController extends Controller
     {
         Gate::authorize('update', [$zgloszenie, $turniej]);
 
+        $applicant = $zgloszenie->zawodnik;
+        $acceptedAsJudge = $applicant && TurniejSedzia::query()
+            ->where('turniej_id', $turniej->getKey())
+            ->where('sedzia_id', $applicant->getKey())
+            ->where('status', 'zaakceptowane')
+            ->exists();
+
+        if ($acceptedAsJudge) {
+            return redirect()->back()
+                ->with('error', 'Nie można zatwierdzić tego użytkownika jako zawodnika, gdy został już zaakceptowany jako sędzia tego turnieju.');
+        }
+
         if ($turniej->liczba_zawodnikow >= $turniej->limit_zawodnikow) {
             return redirect()->back()->with('error', 'Limit zawodników dla tego turnieju został osiągnięty.');
         }
@@ -139,7 +178,7 @@ class ZgloszenieController extends Controller
             'turniej_id' => $turniej->id,
             'zawodnik_id' => $zgloszenie->zawodnik_id,
             'punkty' => 0,
-            'punkty_pomocnicze' => 0
+            'punkty_pomocnicze' => 0,
         ]);
 
         return redirect()->back()->with('success', 'Zgłoszenie zostało zatwierdzone.');

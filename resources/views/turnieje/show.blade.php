@@ -5,7 +5,7 @@
 {{-- zawartość --}}
 <x-layouts::app :title="$turniej->nazwa">
     @if (session('error'))
-        <div class="p-2 m-4 flex items-center justify-between whitespace-nowrap overflow-x-auto glass-2">
+        <div class="p-2 m-4 flex items-center justify-between whitespace-nowrap overflow-x-auto glass-2-err text-err/20">
             {{ session('error') }}
         </div>
     @endif
@@ -174,17 +174,11 @@
                 </p>
 
 
-                <form action="{{ route('turnieje.zgloszenia.store', $turniej) }}" method="POST"
-                    enctype="multipart/form-data" class="m-2">
-                    @csrf
-                    @method('POST')
-
-                    @cannot('create', [\App\Models\Zgloszenie::class, $turniej])
-                        <input type="submit" disabled value="Nie spełniasz warunków uczestnictwa"
-                            class="w-full h-full items-center text-wrap bg-main/20 " />
-                    @endcannot
-
-                    @can('create', [\App\Models\Zgloszenie::class, $turniej])
+                @can('create', [\App\Models\Zgloszenie::class, $turniej])
+                    <form action="{{ route('turnieje.zgloszenia.store', $turniej) }}" method="POST"
+                        enctype="multipart/form-data" class="m-2">
+                        @csrf
+                        @method('POST')
                         @if ($turniej->status_id != 1) 
                             <input type="submit" disabled value="Zakończono przyjmowanie zgłoszeń"
                                 class="w-full h-full items-center text-wrap bg-main/20 " />
@@ -201,8 +195,14 @@
                             <input type="submit" value="Zgłoś się"
                                 class="w-full h-full p-0 m-0 grid  items-center text-nowrap overflow-x-auto bg-main cursor-pointer hover:bg-main/80 duration-200" />
                         @endif
-                    @endcan
-                </form>
+                    </form>
+                @else
+                    <div class="h-full p-0 mx-2 grid items-center text-wrap">
+                        <span class="w-full p-2 text-center text-red-300 bg-main/20">
+                            Nie spełniasz warunków uczestnictwa
+                        </span>
+                    </div>
+                @endcan
             </div>
 
             {{-- ======================== Informacje ogólne ========================= --}}

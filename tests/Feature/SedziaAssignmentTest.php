@@ -6,6 +6,7 @@ use App\Enums\RoleEnum;
 use App\Models\Turniej;
 use App\Models\TurniejSedzia;
 use App\Models\TurniejStatus;
+use App\Models\TurniejZawodnik;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
@@ -100,6 +101,78 @@ class SedziaAssignmentTest extends TestCase
         $this->get(route('turnieje.sedziowie.index', $turniej))
             ->assertOk()
             ->assertDontSee('Zaproszony Sędzia');
+    }
+
+    public function test_organizer_cannot_invite_self_but_can_invite_user_with_both_roles(): void
+    {
+        foreach (RoleEnum::cases() as $role) {
+            Role::findOrCreate($role->value, 'web');
+        }
+
+        $organizer = User::factory()->create();
+        $organizer->assignRole(RoleEnum::Organizator);
+        $organizer->assignRole(RoleEnum::Sedzia);
+        $playerAndJudge = User::factory()->create();
+        $playerAndJudge->assignRole(RoleEnum::Zawodnik);
+        $playerAndJudge->assignRole(RoleEnum::Sedzia);
+        $turniej = $this->createTournament($organizer);
+
+        $this->actingAs($organizer)
+            ->post(route('turnieje.sedziowie.invite', $turniej), ['sedzia_id' => $organizer->id])
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        $this->actingAs($organizer)
+            ->post(route('turnieje.sedziowie.invite', $turniej), ['sedzia_id' => $playerAndJudge->id])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('turniej_sedzia', [
+            'turniej_id' => $turniej->id,
+            'sedzia_id' => $organizer->id,
+        ]);
+        $this->assertDatabaseHas('turniej_sedzia', [
+            'turniej_id' => $turniej->id,
+            'sedzia_id' => $playerAndJudge->id,
+            'status' => 'zaproszenie_wyslane',
+        ]);
+    }
+
+    public function test_confirmed_player_cannot_accept_judge_invitation(): void
+    {
+        foreach (RoleEnum::cases() as $role) {
+            Role::findOrCreate($role->value, 'web');
+        }
+
+        $organizer = User::factory()->create();
+        $organizer->assignRole(RoleEnum::Organizator);
+        $playerAndJudge = User::factory()->create();
+        $playerAndJudge->assignRole(RoleEnum::Zawodnik);
+        $playerAndJudge->assignRole(RoleEnum::Sedzia);
+        $turniej = $this->createTournament($organizer);
+
+        TurniejZawodnik::create([
+            'turniej_id' => $turniej->id,
+            'zawodnik_id' => $playerAndJudge->id,
+            'punkty' => 0,
+            'punkty_pomocnicze' => 0,
+        ]);
+        TurniejSedzia::create([
+            'turniej_id' => $turniej->id,
+            'sedzia_id' => $playerAndJudge->id,
+            'status' => 'zaproszenie_wyslane',
+        ]);
+
+        $this->actingAs($playerAndJudge)
+            ->post(route('turnieje.sedziowie.accept', [$turniej, $playerAndJudge]))
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('turniej_sedzia', [
+            'turniej_id' => $turniej->id,
+            'sedzia_id' => $playerAndJudge->id,
+            'status' => 'zaproszenie_wyslane',
+        ]);
     }
 
     private function createTournament(User $organizer): Turniej

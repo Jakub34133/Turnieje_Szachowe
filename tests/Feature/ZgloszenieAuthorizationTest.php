@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\RoleEnum;
 use App\Models\Turniej;
+use App\Models\TurniejSedzia;
 use App\Models\TurniejStatus;
 use App\Models\User;
 use App\Models\Zgloszenie;
@@ -82,6 +83,100 @@ class ZgloszenieAuthorizationTest extends TestCase
             ->assertForbidden();
 
         $this->assertSame('wysłane', $zgloszenie->refresh()->status->nazwa);
+    }
+
+    public function test_organizer_cannot_apply_to_own_tournament(): void
+    {
+        foreach (RoleEnum::cases() as $role) {
+            Role::findOrCreate($role->value, 'web');
+        }
+
+        $organizer = User::factory()->create();
+        $organizer->assignRole(RoleEnum::Organizator);
+        $organizer->assignRole(RoleEnum::Zawodnik);
+        $turniej = $this->createTournament($organizer);
+        ZgloszenieStatus::create(['nazwa' => 'wysłane']);
+
+        $this->actingAs($organizer)
+            ->post(route('turnieje.zgloszenia.store', $turniej))
+            ->assertRedirect(route('turnieje.show', $turniej))
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseMissing('zgloszenia', [
+            'zawodnik_id' => $organizer->id,
+            'turniej_id' => $turniej->id,
+        ]);
+    }
+
+    public function test_user_with_player_and_judge_roles_can_apply_as_player_before_accepting_judge_role(): void
+    {
+        foreach (RoleEnum::cases() as $role) {
+            Role::findOrCreate($role->value, 'web');
+        }
+
+        $turniej = $this->createTournament();
+        $user = User::factory()->create();
+        $user->assignRole(RoleEnum::Zawodnik);
+        $user->assignRole(RoleEnum::Sedzia);
+        ZgloszenieStatus::create(['nazwa' => 'wysłane']);
+
+        $this->actingAs($user)
+            ->post(route('turnieje.zgloszenia.store', $turniej))
+            ->assertRedirect(route('turnieje.show', $turniej))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('zgloszenia', [
+            'zawodnik_id' => $user->id,
+            'turniej_id' => $turniej->id,
+        ]);
+    }
+
+    public function test_confirmed_judge_cannot_apply_as_player_and_cannot_be_approved_as_player(): void
+    {
+        foreach (RoleEnum::cases() as $role) {
+            Role::findOrCreate($role->value, 'web');
+        }
+
+        $organizer = User::factory()->create();
+        $organizer->assignRole(RoleEnum::Organizator);
+        $turniej = $this->createTournament($organizer);
+        $user = User::factory()->create();
+        $user->assignRole(RoleEnum::Zawodnik);
+        $user->assignRole(RoleEnum::Sedzia);
+        TurniejSedzia::create([
+            'turniej_id' => $turniej->id,
+            'sedzia_id' => $user->id,
+            'status' => 'zaakceptowane',
+        ]);
+
+        ZgloszenieStatus::create(['nazwa' => 'wysłane']);
+
+        $this->actingAs($user)
+            ->post(route('turnieje.zgloszenia.store', $turniej))
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseMissing('zgloszenia', [
+            'zawodnik_id' => $user->id,
+            'turniej_id' => $turniej->id,
+        ]);
+
+        $sentStatus = ZgloszenieStatus::where('nazwa', 'wysłane')->firstOrFail();
+        $application = Zgloszenie::create([
+            'zawodnik_id' => $user->id,
+            'turniej_id' => $turniej->id,
+            'status_id' => $sentStatus->id,
+            'data_wyslania' => now(),
+        ]);
+
+        $this->actingAs($organizer)
+            ->post(route('turnieje.zgloszenia.approve', [$turniej, $application]))
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseMissing('turniej_zawodnik', [
+            'turniej_id' => $turniej->id,
+            'zawodnik_id' => $user->id,
+        ]);
     }
 
     private function createTournament(?User $owner = null): Turniej

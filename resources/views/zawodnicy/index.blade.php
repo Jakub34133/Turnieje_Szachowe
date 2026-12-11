@@ -107,7 +107,8 @@
                                         @foreach ($role as $rola)
                                             <label class="inline-flex items-center gap-1">
                                                 <input type="checkbox" name="roles[]" value="{{ $rola->value }}"
-                                                    @checked($uzytkownik->hasRole($rola->value))>
+                                                    @checked($uzytkownik->hasRole($rola->value))
+                                                    >
                                                 {{ $rola->label() }}
                                             </label>
                                         @endforeach
