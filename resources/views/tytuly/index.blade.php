@@ -18,15 +18,17 @@
                 {{-- Tytul --}}
                 <p class="p-2 m-2 grid items-center whitespace-nowrap overflow-x-auto glass-2 ">
                     <span class="inline-flex items-center gap-1 text-main uppercase text-sm font-black">
-                        <flux:icon.trophy class="text-main" />{{ $tytul->tytul_typ }}
+                        <flux:icon.trophy class="text-main" />{{ $tytul->typ->label() }}
                     </span>
                     <span class="flex justify-between">
                         <span class="inline-flex items-center gap-1">
-                            {{ $tytul->nazwa }}
+                            {{ $tytul->nazwa }} 
+                            <x-tytul oznaczenie="{{ $tytul->oznaczenie }}" />
                         </span>
+                        
                         <span class="inline-flex items-baseline-last gap-1 text-gray-400">
                             <span class="text-xs">Uzyskano: </span>
-                            <span>{{ $tytul->data_nadania }}</span>
+                            <span>{{ date_format($tytul->pivot->data_nadania, 'd.m.Y') }}</span>
                         </span>
                     </span>
 

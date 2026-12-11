@@ -15,14 +15,17 @@ class DatabaseSeeder extends Seeder
         // User::factory(10)->create();
 
         $this->call([
+            RolesAndPermissionsSeeder::class,
             UserSeeder::class,
             TytulSeeder::class,
+            TytulZawodnikSeeder::class,
             TurniejStatusSeeder::class,
             TurniejSeeder::class,
             RundaSeeder::class,
             ZgloszenieStatusSeeder::class,
             ZgloszenieSeeder::class,
             TurniejZawodnikSeeder::class,
+            TurniejSedziaSeeder::class
         ]);
 
     }

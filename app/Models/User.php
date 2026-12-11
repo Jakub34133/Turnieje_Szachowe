@@ -12,6 +12,7 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
+use Spatie\Permission\Traits\HasRoles;
 
 // TODO: Tabele profilowe zawodnik_profil, sedzia_profil itp.
 #[Fillable(
@@ -28,6 +29,7 @@ class User extends Authenticatable implements PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, PasskeyAuthenticatable;
+    use HasRoles;
 
     /**
      * Get the attributes that should be cast.
@@ -39,6 +41,7 @@ class User extends Authenticatable implements PasskeyUser
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'data_urodzenia' => 'date',
         ];
     }
 
@@ -52,6 +55,28 @@ class User extends Authenticatable implements PasskeyUser
             ->take(2)
             ->map(fn ($word) => Str::substr($word, 0, 1))
             ->implode('');
+    }
+
+    public function sedziowieTurnieje()
+    {
+        return $this->hasMany(TurniejSedzia::class, 'sedzia_id');
+    }
+
+    public function tytuly()
+    {
+        return $this->belongsToMany(Tytul::class, 'tytul_zawodnik', 'zawodnik_id', 'tytul_id')
+            ->using(TytulZawodnik::class)
+            ->withPivot('data_nadania')
+            ->withTimestamps();
+    }
+
+    public function najnowszyTytul(): ?Tytul
+    {
+        $this->loadMissing('tytuly');
+
+        return $this->tytuly
+            ->sortByDesc(fn (Tytul $tytul) => $tytul->pivot->data_nadania)
+            ->first();
     }
 
     /* TODO: 

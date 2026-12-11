@@ -9,55 +9,19 @@ use App\Models\Runda;
 use App\Models\Turniej;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 class PartiaController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
-    {
-        //
-    }
 
     /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
-    {
-        //
-    }
-
-    /**
-     * Display the specified resource.
-     */
-    public function show(Partia $partia)
-    {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(Partia $partia)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
+     * Edycja wyników poszczególnej partii
      */
     public function update(Request $request, Turniej $turniej, Runda $runda, Partia $partia)
     {
+        Gate::authorize('update', [$runda, $turniej]);
+
         $validated = $request->validate([
             'biale_wynik_punktowy' => ['sometimes', 'nullable', Rule::enum(WynikPunktowyPartii::class)],
             'czarne_wynik_punktowy' => ['sometimes', 'nullable', Rule::enum(WynikPunktowyPartii::class)],
@@ -79,11 +43,4 @@ class PartiaController extends Controller
         return redirect()->route('rundy.show', [$turniej, $runda]);
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(Partia $partia)
-    {
-        //
-    }
 }

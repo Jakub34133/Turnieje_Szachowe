@@ -31,6 +31,7 @@
     /* Main color */
     --color-main: #00C896;
     --color-main-2: #41896e;
+    --color-err: #ca4516;
 
     /* Chessboard - light */
     --bg-chessboard-1: #f3f3f3;
@@ -96,6 +97,22 @@ select:focus[data-flux-control] {
     z-index: 10;
 }
 
+.glass-border {
+    box-shadow: 0 25px 45px rgba(0,0,0,0.2);
+    border-left: 1px solid rgba(255, 255, 255, 0.2);
+    border-right: 1px solid rgba(255, 255, 255, 0.1);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    z-index: 10;
+}
+
+.glass-border-err {
+    box-shadow: 0 25px 45px rgba(0,0,0,0.2);
+    border-left: 1px solid rgba(240, 101, 52, 0.2);
+    border-right: 1px solid rgba(240, 101, 52, 0.1);
+    border-bottom: 1px solid rgba(240, 101, 52, 0.1);
+    z-index: 10;
+}
+
 
 .glass-off {
     background-color: var(--bg-glass-off);
@@ -112,12 +129,25 @@ select:focus[data-flux-control] {
     /* background-color: var(--color); */
     box-shadow: 0 5px 15px rgba(0,0,0,0.2);
     border-top: 1px solid rgba(255, 255, 255, 0.2);
-    border-left: 7px solid var(--color-main);
+    border-left: 8px solid var(--color-main);
     border-right: 1px solid rgba(255, 255, 255, 0.1);
     border-bottom: 1px solid rgba(255, 255, 255, 0.1);
     backdrop-filter: blur(5px);
     z-index: 15;
 }
+
+.glass-2-err {
+    /* background-color: var(--color); */
+    box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+    border-top: 1px solid rgba(240, 101, 52, 0.2);
+    border-left: 8px solid var(--color-err);
+    border-right: 1px solid rgba(240, 101, 52, 0.1);
+    border-bottom: 1px solid rgba(240, 101, 52, 0.1);
+    backdrop-filter: blur(5px);
+    z-index: 15;
+}
+
+
 
 .glass-header {
     background-color: var(--color-main);

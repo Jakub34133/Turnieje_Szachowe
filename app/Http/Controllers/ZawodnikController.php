@@ -2,97 +2,100 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\RundaStatus;
-use App\Models\Runda;
-use App\Models\Turniej;
-use App\Models\TurniejZawodnik;
-use App\Models\TurniejZawodnikHistoria;
-use App\Models\Tytul;
+use App\Enums\RoleEnum;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class ZawodnikController extends Controller
 {
-    public function index(Request $request, Turniej $turniej)
+    /**
+     * Widok wszystkich użytkowników systemu do zarządzania przez administratora
+     */
+    public function index(Request $request)
     {
-        $rundy = $turniej->rundy()->get();
+        abort_unless(auth()->user()?->hasRole(RoleEnum::Administrator->value), 403);
 
         $validated = $request->validate([
-            'runda' => ['sometimes', 'integer', 'min:0'],
+            'name' => ['nullable', 'string', 'max:255'],
+            'klubowicz' => ['nullable', 'boolean'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'page' => ['sometimes', 'integer', 'min:1'],
         ]);
-        $ostatniaRundaZWynikami = Runda::query()
-            ->where('turniej_id', $turniej->id)
-            ->whereIn('id', TurniejZawodnikHistoria::query()
-                ->where('turniej_id', $turniej->id)
-                ->select('runda_id'))
-            ->orderByDesc('numer')
-            ->first();
-        $numerRundy = isset($validated['runda'])
-            ? (int) $validated['runda']
-            : ($ostatniaRundaZWynikami?->numer ?? 0);
-        $listaStartowa = $numerRundy === 0;
-        $wybranaRunda = $listaStartowa ? null : $rundy->firstWhere('numer', $numerRundy);
 
-        abort_if(! $listaStartowa && $wybranaRunda === null, 404);
-
-        $poprzedniaRunda = $listaStartowa
+        $perPage = (int) ($validated['per_page'] ?? 10);
+        $name = $validated['name'] ?? null;
+        $klubowicz = $validated['klubowicz'] ?? null;
+        $klubowicz = $klubowicz === null
             ? null
-            : Runda::query()
-                ->where('turniej_id', $turniej->id)
-                ->where('numer', '<', $wybranaRunda->numer)
-                ->orderByDesc('numer')
-                ->first();
-        $nastepnaRunda = $listaStartowa
-            ? $rundy->first()
-            : Runda::query()
-                ->where('turniej_id', $turniej->id)
-                ->where('numer', '>', $wybranaRunda->numer)
-                ->orderBy('numer')
-                ->first();
-
-        if ($listaStartowa) {
-            $zawodnicy = TurniejZawodnik::query()
-                ->where('turniej_zawodnik.turniej_id', $turniej->id)
-                ->join('users', 'turniej_zawodnik.zawodnik_id', '=', 'users.id')
-                ->with('zawodnik')
-                ->orderByDesc('users.pzszach_ranking')
-                ->select('turniej_zawodnik.*')
-                ->get();
-        } elseif ($wybranaRunda->status === RundaStatus::Zakonczona) {
-            $zawodnicy = TurniejZawodnikHistoria::query()
-                ->where('turniej_zawodnik_historia.turniej_id', $turniej->id)
-                ->where('turniej_zawodnik_historia.runda_id', $wybranaRunda->id)
-                ->join('users', 'turniej_zawodnik_historia.zawodnik_id', '=', 'users.id')
-                ->with('zawodnik')
-                ->orderByDesc('punkty_historia')
-                ->orderByDesc('users.pzszach_ranking')
-                ->select('turniej_zawodnik_historia.*')
-                ->get();
-        } else {
-            $zawodnicy = collect();
-        }
-
-        $numerPoprzedniejRundy = $listaStartowa
-            ? null
-            : ($poprzedniaRunda?->numer ?? 0);
-        $numerNastepnejRundy = $nastepnaRunda?->numer;
+            : \in_array($klubowicz, [true, 1, '1'], true);
 
         return view('zawodnicy.index', [
-            'turniej' => $turniej,
-            'listaStartowa' => $listaStartowa,
-            'wybranaRunda' => $wybranaRunda,
-            'numerRundy' => $numerRundy,
-            'numerPoprzedniejRundy' => $numerPoprzedniejRundy,
-            'numerNastepnejRundy' => $numerNastepnejRundy,
-            'turniejZawodnik' => $zawodnicy,
+            'uzytkownicy' => User::query()
+                ->with('roles')
+                ->when($name !== null && $name !== '', fn ($query) => $query->where('name', 'like', '%'.$name.'%'))
+                ->when($klubowicz !== null, fn ($query) => $query->where('klubowicz', $klubowicz))
+                ->orderBy('name')
+                ->orderBy('id')
+                ->paginate($perPage, ['*'], 'page', (int) ($validated['page'] ?? 1))
+                ->withQueryString(),
+            'role' => RoleEnum::cases(),
+            'filtry' => [
+                'name' => $validated['name'] ?? '',
+                'klubowicz' => $klubowicz === null ? '' : (int) $klubowicz,
+                'per_page' => $perPage,
+            ],
         ]);
     }
 
+    /**
+     * Aktualizuje identyfikatory i role użytkownika przez administratora.
+     */
+    public function update(Request $request, User $user)
+    {
+        abort_unless(auth()->user()?->hasRole(RoleEnum::Administrator->value), 403);
+
+        $validated = $request->validate([
+            'pzszach_id' => ['nullable', 'string', 'max:255'],
+            'fide_id' => ['nullable', 'string', 'max:255'],
+            'klubowicz' => ['required', 'boolean'],
+            'roles' => ['sometimes', 'array'],
+            'roles.*' => ['string', Rule::in(array_map(
+                static fn (RoleEnum $role): string => $role->value,
+                RoleEnum::cases(),
+            ))],
+        ]);
+
+        $roles = $validated['roles'] ?? [];
+        $isRemovingOwnAdministratorRole = (int) auth()->id() === (int) $user->getKey()
+            && $user->hasRole(RoleEnum::Administrator->value)
+            && ! in_array(RoleEnum::Administrator->value, $roles, true);
+
+        if ($isRemovingOwnAdministratorRole) {
+            return redirect()->back()->withErrors([
+                'roles' => 'Nie możesz odebrać sobie roli administratora.',
+            ]);
+        }
+
+        $user->update([
+            'pzszach_id' => $validated['pzszach_id'] ?? null,
+            'fide_id' => $validated['fide_id'] ?? null,
+            'klubowicz' => $validated['klubowicz'],
+        ]);
+        $user->syncRoles($roles);
+
+        return redirect()
+            ->route('zawodnicy.index')
+            ->with('success', 'Dane użytkownika zostały zaktualizowane.');
+    }
+
+    /**
+     * Widok publicznych danych zawodnika (Profil)
+     */
     public function show(Request $request, User $zawodnik)
     {
-
-        $tytul_top = Tytul::where('zawodnik_id', $zawodnik->id)
-            ->orderBy('data_nadania', 'desc')->first();
+        $zawodnik->load('tytuly');
+        $tytul_top = $zawodnik->najnowszyTytul();
 
         return view('zawodnicy.show', [
             'zawodnik' => $zawodnik,

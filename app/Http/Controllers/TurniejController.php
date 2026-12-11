@@ -9,6 +9,7 @@ use App\Models\Turniej;
 use App\Models\TurniejStatus;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -43,6 +44,8 @@ class TurniejController extends Controller
      */
     public function create()
     {
+        Gate::authorize('create', Turniej::class);
+
         $turniej_statusy = TurniejStatus::all();
 
         return view('turnieje.create', [
@@ -55,6 +58,8 @@ class TurniejController extends Controller
      */
     public function store(Request $request)
     {
+        Gate::authorize('create', Turniej::class);
+
         // dodanie danych z formularza
         $validatedData = $request->validate([
             'nazwa' => 'required|string|max:255',
@@ -67,7 +72,18 @@ class TurniejController extends Controller
             'rodzaj_szachow' => ['required', Rule::enum(RodzajSzachow::class)],
             'status_id' => 'required|integer|exists:turniej_statusy,id',
             'limit_plec' => 'nullable|in:M,K',
-            'limit_wiek' => 'nullable|integer|min:1',
+            'limit_wiek_od' => [
+                'nullable',
+                'integer',
+                'min:1',
+                function ($attribute, $value, $fail) use ($request) {
+                    $limitWiekDo = $request->input('limit_wiek_do');
+                    if ($value !== null && $limitWiekDo !== null && (int) $value > (int) $limitWiekDo) {
+                        $fail('Minimalny wiek nie może być większy od maksymalnego.');
+                    }
+                },
+            ],
+            'limit_wiek_do' => 'nullable|integer|min:1',
             'limit_ranking_od' => [
                 'nullable',
                 'integer',
@@ -128,11 +144,84 @@ class TurniejController extends Controller
      */
     public function show(Turniej $turniej)
     {
-        $zgloszenie = $turniej->zgloszenia()->where('zawodnik_id', auth()->id())->first();
+        $limit_plec = $turniej->limit_plec == null || $turniej->limit_plec == auth()->user()?->plec;
+        $limit_klub = $turniej->limit_klub == auth()->user()?->klubowicz;
+        
+        // Wiek rocznikowy - okreslany na 1 stycznia roku którego odbywa się turniej
+        $limit_wiek = false;
+        $dataUrodzenia = auth()->user()?->data_urodzenia;
+        $wiekRocznikowy = $dataUrodzenia ? $turniej->data_rozpoczecia->year - $dataUrodzenia->year : null;
+        $min = $turniej->limit_wiek_od;
+        $max = $turniej->limit_wiek_do;
+        $spelniaMin = $min == null || ($min != null && $wiekRocznikowy >= $min);
+        $spelniaMax = $max == null || ($max != null && $wiekRocznikowy <= $max);
+        if($spelniaMin && $spelniaMax) 
+        {
+            $limit_wiek = true;
+        }
+        
+        $limit_ranking = false;
+        $min = $turniej->limit_ranking_od;
+        $max = $turniej->limit_ranking_do;
+        if(!$turniej->zgloszony_do_fide) {
+            $spelniaMin = $min == null || ($min != null && auth()->user()?->pzszach_ranking >= $min);
+            $spelniaMax = $max == null || ($max != null && auth()->user()?->pzszach_ranking <= $max);
+            if($spelniaMin && $spelniaMax) 
+            {
+                $limit_ranking = true;
+            }
+        } else if($turniej->rodzaj_szachow === RodzajSzachow::Klasyczne) {
+            $spelniaMin = $min == null || ($min != null && auth()->user()?->fide_ranking_klasyczny >= $min);
+            $spelniaMax = $max == null || ($max != null && auth()->user()?->fide_ranking_klasyczny <= $max);
+            if($spelniaMin && $spelniaMax) 
+            {
+                $limit_ranking = true;
+            }
+        } else if($turniej->rodzaj_szachow === RodzajSzachow::Szybkie) {
+            $spelniaMin = $min == null || ($min != null && auth()->user()?->fide_ranking_szybkie >= $min);
+            $spelniaMax = $max == null || ($max != null && auth()->user()?->fide_ranking_szybkie <= $max);
+            if($spelniaMin && $spelniaMax) 
+            {
+                $limit_ranking = true;
+            }
+        } else if($turniej->rodzaj_szachow === RodzajSzachow::Błyskawiczne) {
+            $spelniaMin = $min == null || ($min != null && auth()->user()?->fide_ranking_blyskawiczne >= $min);
+            $spelniaMax = $max == null || ($max != null && auth()->user()?->fide_ranking_blyskawiczne <= $max);
+            if($spelniaMin && $spelniaMax) 
+            {
+                $limit_ranking = true;
+            }
+        }
+
+        $limit_zawodnikow = $turniej->liczba_zawodnikow < $turniej->limit_zawodnikow;
+
+
+        $ograniczenia = [
+            'limit_plec' => $limit_plec,
+            'limit_klub' => $limit_klub,
+            'limit_ranking' => $limit_ranking,
+            'limit_wiek' => $limit_wiek,
+            'limit_zawodnikow' => $limit_zawodnikow
+        ];
+
+        $ograniczeniaTrue = true;
+        foreach($ograniczenia as $ograniczenie) {
+            if(!$ograniczenie) {
+                $ograniczeniaTrue = false;
+                break;
+            }
+        }
+        
+        $zgloszenie = $turniej->zgloszenia()
+            ->with('status')
+            ->where('zawodnik_id', auth()->id())
+            ->first();
 
         return view('turnieje.show', [
             'turniej' => $turniej,
             'zgloszenie' => $zgloszenie,
+            'ograniczenia' => $ograniczenia,
+            'ograniczeniaTrue' => $ograniczeniaTrue
         ]);
     }
 
@@ -141,6 +230,8 @@ class TurniejController extends Controller
      */
     public function edit(Turniej $turniej)
     {
+        Gate::authorize('update', $turniej);
+
         $turniej_statusy = TurniejStatus::all();
 
         return view('turnieje.edit', [
@@ -154,7 +245,48 @@ class TurniejController extends Controller
      */
     public function update(Request $request, Turniej $turniej)
     {
+        Gate::authorize('update', $turniej);
+
         // pobranie nowych danych z formularza
+        $messages = [
+            'required' => ':attribute jest wymagane.',
+            'string' => ':attribute musi być tekstem.',
+            'integer' => ':attribute musi być liczbą całkowitą.',
+            'date' => ':attribute musi być prawidłową datą.',
+            'after_or_equal' => 'Data zakończenia nie może być wcześniejsza niż data rozpoczęcia.',
+            'min.numeric' => ':attribute musi wynosić co najmniej :min.',
+            'max.string' => ':attribute może mieć maksymalnie :max znaków.',
+            'max.file' => 'Plik :attribute może mieć maksymalnie :max kilobajtów.',
+            'exists' => 'Wybrany :attribute jest nieprawidłowy.',
+            'in' => 'Wybrany :attribute jest nieprawidłowy.',
+            'enum' => 'Wybrany :attribute jest nieprawidłowy.',
+            'boolean' => ':attribute musi mieć wartość tak lub nie.',
+            'file' => ':attribute musi być plikiem.',
+            'mimes' => 'Plik :attribute musi być jednego z typów: :values.',
+        ];
+
+        $attributes = [
+            'nazwa' => 'Nazwa turnieju',
+            'miejsce' => 'Miejsce',
+            'data_rozpoczecia' => 'Data rozpoczęcia',
+            'data_zakonczenia' => 'Data zakończenia',
+            'liczba_rund' => 'Liczba rund',
+            'limit_zawodnikow' => 'Limit zawodników',
+            'tempo_gry' => 'Tempo gry',
+            'rodzaj_szachow' => 'Rodzaj szachów',
+            'status_id' => 'Status',
+            'limit_plec' => 'Ograniczenie płci',
+            'limit_wiek_od' => 'Minimalny wiek',
+            'limit_wiek_do' => 'Maksymalny wiek',
+            'limit_ranking_od' => 'Minimalny ranking',
+            'limit_ranking_do' => 'Maksymalny ranking',
+            'limit_klub' => 'Turniej klubowy',
+            'zgloszony_do_pzszach' => 'Zgłoszenie do PZSzach',
+            'zgloszony_do_fide' => 'Zgłoszenie do FIDE',
+            'opis' => 'Opis',
+            'komunikat' => 'Komunikat',
+        ];
+
         $validatedData = $request->validate([
             'nazwa' => 'required|string|max:255',
             'miejsce' => 'required|string|max:255',
@@ -166,7 +298,18 @@ class TurniejController extends Controller
             'rodzaj_szachow' => ['required', Rule::enum(RodzajSzachow::class)],
             'status_id' => 'required|integer|exists:turniej_statusy,id',
             'limit_plec' => 'nullable|in:M,K',
-            'limit_wiek' => 'nullable|integer|min:1',
+            'limit_wiek_od' => [
+                'nullable',
+                'integer',
+                'min:1',
+                function ($attribute, $value, $fail) use ($request) {
+                    $limitWiekDo = $request->input('limit_wiek_do');
+                    if ($value !== null && $limitWiekDo !== null && (int) $value > (int) $limitWiekDo) {
+                        $fail('Minimalny wiek nie może być większy od maksymalnego.');
+                    }
+                },
+            ],
+            'limit_wiek_do' => 'nullable|integer|min:1',
             'limit_ranking_od' => [
                 'nullable',
                 'integer',
@@ -184,7 +327,7 @@ class TurniejController extends Controller
             'zgloszony_do_fide' => 'required|boolean',
             'opis' => 'nullable|string',
             'komunikat' => 'nullable|file|mimes:pdf,doc,docx|max:2048',
-        ]);
+        ], $messages, $attributes);
 
         $rundyDoUsuniecia = $turniej->rundy()
             ->where('numer', '>', $validatedData['liczba_rund'])
@@ -246,6 +389,8 @@ class TurniejController extends Controller
      */
     public function destroy(Turniej $turniej)
     {
+        Gate::authorize('delete', $turniej);
+
         // usunięcie pliku z komunikatem, jeśli istnieje
         if ($turniej->komunikat_path) {
             Storage::disk('public')->delete($turniej->komunikat_path);

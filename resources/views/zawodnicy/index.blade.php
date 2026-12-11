@@ -1,137 +1,181 @@
-{{-- @include('partials.turniej-nav') --}}
-<x-layouts::app :title="__('Wyniki')">
+<x-layouts::app :title="__('Członkowie klubu')">
+    @if (session('success'))
+        <p role="status" class="p-2 m-2 glass-2">{{ session('success') }}</p>
+    @endif
+
+    @if ($errors->any())
+        <div role="alert" class="p-2 m-2 glass-2 text-red-300">
+            <p>Nie udało się zapisać danych:</p>
+            <ul class="list-disc pl-6">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
     <div class="p-4 flex w-full flex-1 flex-col">
 
-        <div class="grid w-full grid-cols-5">
-            <a href="{{ route('turnieje.show', $turniej) }}" class="glass-off p-2">
-                Komunikat
-            </a>
-            <a href="{{ route('zawodnicy.index', [$turniej]) }}" class="glass p-2" style="border-bottom: none">
-                Wyniki
-            </a>
-            <a href="{{ route('rundy.show', [$turniej]) }}" class="glass-off p-2">
-                Rundy
-            </a>
-            <a href="{{ route('turnieje.edit', $turniej) }}" class="glass-off p-2">
-                Edytuj turniej
-            </a>
-            <a href="{{ route('turnieje.zgloszenia.index', $turniej) }}" class="glass-off p-2">
-                Zgłoszenia
-            </a>
-        </div>
-        <div class="p-4 flex w-full flex-1 flex-col glass" style="border-top: none;">
+        <div class="p-4 flex w-full flex-1 flex-col glass">
+            <h1 class="m-2 p-2 text-2xl font-bold tracking-tight">Członkowie klubu</h1>
 
-            <div class="flex gap-2 items-center">
-                @if ($numerPoprzedniejRundy !== null)
-                    <a href="{{ route('zawodnicy.index', [$turniej, 'runda' => $numerPoprzedniejRundy]) }}"
-                        aria-label="Poprzednia runda" class="cursor-pointer">
-                        <flux:icon.chevron-left />
-                    </a>
-                @else
-                    <button type="button" disabled aria-label="Brak poprzedniej rundy"
-                        class="cursor-not-allowed text-gray-500">
-                        <flux:icon.chevron-left />
-                    </button>
-                @endif
-                <h1 class="m-2 p-2 text-2xl font-bold tracking-tight">
-                    {{ $listaStartowa ? 'Lista startowa' : 'Wyniki po rundzie '.$wybranaRunda->numer }}
-                </h1>
-                @if ($numerNastepnejRundy !== null)
-                    <a href="{{ route('zawodnicy.index', [$turniej, 'runda' => $numerNastepnejRundy]) }}"
-                        aria-label="Następna runda" class="cursor-pointer">
-                        <flux:icon.chevron-right />
-                    </a>
-                @else
-                    <button type="button" disabled aria-label="Brak następnej rundy"
-                        class="cursor-not-allowed text-gray-500">
-                        <flux:icon.chevron-right />
-                    </button>
-                @endif
-            </div>
+            <form action="{{ route('zawodnicy.index') }}" method="GET"
+                class="m-2 flex flex-wrap items-end gap-4">
+                <label class="grid gap-1 text-sm text-gray-300">
+                    Nazwa użytkownika
+                    <input type="text" name="name" value="{{ $filtry['name'] }}"
+                        class="rounded-lg border bg-gray-800 p-2 text-white">
+                </label>
 
-            <form action="{{ route('zawodnicy.index', $turniej) }}" method="GET">
-                <div class="px-4 flex items-center gap-4">
-                    <input type="hidden" name="runda" value="{{ $numerRundy }}">
-                    <p>
-                        <label for="nazwa" class="block mb-2 text-sm font-medium text-gray-300">Zawodnik</label>
-                        <input type="text" id="nazwa" name="nazwa" value="{{ request('nazwa') }}"
-                            placeholder="Nazwa zawodnika"
-                            class="w-full p-2 mb-4 border rounded-lg bg-gray-800 text-white">
-                    </p>
-                    <flux:button type="submit" class="mt-2 w-fit shrink-0 hover:cursor-pointer"
-                        icon="magnifying-glass">
-                        Szukaj
-                    </flux:button>
-                </div>
+                <label class="grid gap-1 text-sm text-gray-300">
+                    Przynależność do klubu
+                    <select name="klubowicz" class="rounded-lg border bg-gray-800 p-2 text-white">
+                        <option value="" @selected($filtry['klubowicz'] === '')>Wszyscy</option>
+                        <option value="1" @selected($filtry['klubowicz'] === 1)>Tak</option>
+                        <option value="0" @selected($filtry['klubowicz'] === 0)>Nie</option>
+                    </select>
+                </label>
+
+                <label class="grid gap-1 text-sm text-gray-300">
+                    Elementów na stronę (max. 100)
+                    <input type="number" name="per_page" min="1" max="100"
+                        value="{{ $filtry['per_page'] }}"
+                        class="rounded-lg border bg-gray-800 p-2 text-white">
+                </label>
+
+                <flux:button type="submit" class="bg-main">
+                    Filtruj
+                </flux:button>
             </form>
 
-            <div>
-                @if ($listaStartowa && $turniejZawodnik->isEmpty())
-                    <p class="p-4 text-gray-300">Jeszcze nie ma zgłoszonych zawodników</p>
-                @elseif (!$listaStartowa && $wybranaRunda->status !== \App\Enums\RundaStatus::Zakonczona)
-                    <p class="p-4 text-gray-300">Jeszcze nie ma wyników dla tej rundy</p>
-                @elseif ($turniejZawodnik->isEmpty())
-                    <p class="p-4 text-gray-300">
-                        Jeszcze nie ma wyników dla tej rundy
-                    </p>
-                @else
-                    <table class="w-full text-left border-collapse">
-                        <thead>
-                            <tr>
-                                <th class="border-b border-gray-200 p-2 text-sm text-gray-300">Miejsce</th>
-                                <th class="border-b border-gray-200 p-2 text-sm text-gray-300">Zawodnik</th>
-                                <th class="border-b border-gray-200 p-2 text-sm text-gray-300">Ranking PZSzach</th>
-                                <th class="border-b border-gray-200 p-2 text-sm text-gray-300">Tytuł</th>
-                                @unless ($listaStartowa)
-                                    <th class="border-b border-gray-200 p-2 text-sm text-gray-300">Punkty</th>
-                                @endunless
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @php
-                                $miejsce = 1;
-                            @endphp
-                            @foreach ($turniejZawodnik as $zawodnik)
-                                <tr
-                                    class="hover:bg-gray-700 {{ request('nazwa') && str_contains(strtolower($zawodnik->zawodnik->name), strtolower(request('nazwa'))) ? 'bg-gray-500' : '' }}">
-                                    <td class="border-b border-gray-200 p-2 text-sm text-white">{{ $miejsce++ }}</td>
-                                    <td class="border-b border-gray-200 p-2 text-sm text-white">
-                                        <a href="{{ route('zawodnicy.show', $zawodnik->zawodnik) }}">
-                                            {{ $zawodnik->zawodnik->name }}
-                                        </a>
-                                    </td>
-                                    <td class="border-b border-gray-200 p-2 text-sm text-white">
-                                        {{ $zawodnik->zawodnik->pzszach_ranking }}</td>
-                                    <td class="border-b border-gray-200 p-2 text-sm text-white">
-                                        {{ $zawodnik->zawodnik->tytul }}</td>
-                                    @unless ($listaStartowa) {{-- if(false) --}}
-                                        <td class="border-b border-gray-200 p-2 text-sm text-white">
-                                            {{ floor($zawodnik->punkty_historia) }}
-                                            {{ $zawodnik->punkty_historia != floor($zawodnik->punkty_historia) ? '½' : '' }}
-                                        </td>
-                                    @endunless
-                                </tr>
-                            @endforeach
-                @endif
-                </tbody>
-                </table>
-            </div>
+            @forelse ($uzytkownicy as $uzytkownik)
+                <div x-data="{ open: false }">
+                    <div
+                        class="p-2 m-2 mb-0 flex items-center justify-between whitespace-nowrap overflow-x-auto glass-2 ">
+                        <div class="min-w-0">
+                            <a href="{{ route('zawodnicy.show', $uzytkownik) }}"
+                                class="inline-flex items-center gap-1 text-white">
+                                <flux:icon.user-circle class="text-main" /> {{ $uzytkownik->name }}
+                            </a>
+                            <p class="flex flex-wrap gap-x-3 text-sm text-gray-400">
+                                <span>{{ $uzytkownik->email }}</span>
+                                <span>Ranking PZSzach: {{ $uzytkownik->pzszach_ranking }}</span>
+                                <span>Należy do klubu: {{ $uzytkownik->klubowicz ? 'Tak' : 'Nie' }}</span>
+                            </p>
+                        </div>
+                        <button type="button" x-on:click="open = !open" :aria-expanded="open"
+                            aria-controls="edycja-uzytkownika-{{ $uzytkownik->id }}"
+                            aria-label="Pokaż lub ukryj edycję użytkownika {{ $uzytkownik->name }}"
+                            class="cursor-pointer p-2 text-white">
+                            <flux:icon.chevron-down x-show="!open" />
+                            <flux:icon.chevron-up x-show="open" />
+                        </button>
+                    </div>
+                    <div id="edycja-uzytkownika-{{ $uzytkownik->id }}" x-show="open"
+                        class="p-2 m-2 mt-0 flex items-center justify-between whitespace-nowrap overflow-x-auto glass-2">
+                        <form action="{{ route('zawodnicy.update', $uzytkownik) }}" method="POST"
+                            class="flex justify-between gap-3">
+                            @csrf
+                            @method('PATCH')
+
+                            <div class="flex flex-wrap items-end gap-3">
+                                <label class="grid gap-1 text-sm text-gray-300">
+                                    ID PZSzach
+                                    <input type="text" name="pzszach_id" maxlength="255"
+                                        value="{{ $uzytkownik->pzszach_id }}" placeholder="Brak"
+                                        class="border-b bg-gray-800 p-2 text-white bg-transparent">
+                                </label>
+
+                                <label class="grid gap-1 text-sm text-gray-300">
+                                    ID FIDE
+                                    <input type="text" name="fide_id" maxlength="255"
+                                        value="{{ $uzytkownik->fide_id }}" placeholder="Brak"
+                                        class="border-b bg-gray-800 p-2 text-white bg-transparent">
+                                </label>
+
+                                <label class="grid gap-1 text-sm text-gray-300">
+                                    Należy do klubu?
+                                    <select name="klubowicz"
+                                        class="border-b bg-gray-800 p-2 text-white bg-transparent">
+                                        <option value="0" @selected(!$uzytkownik->klubowicz)>Nie</option>
+                                        <option value="1" @selected($uzytkownik->klubowicz)>Tak</option>
+                                    </select>
+                                </label>
+
+                                <fieldset class="grid gap-1 text-sm text-gray-300">
+                                    <legend>Role użytkownika</legend>
+                                    <div class="flex flex-wrap gap-3">
+                                        @foreach ($role as $rola)
+                                            <label class="inline-flex items-center gap-1">
+                                                <input type="checkbox" name="roles[]" value="{{ $rola->value }}"
+                                                    @checked($uzytkownik->hasRole($rola->value))
+                                                    >
+                                                {{ $rola->label() }}
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                </fieldset>
+                            </div>
+                            <div class="flex flex-wrap items-end gap-3">
+                                <flux:button type="submit" class="mb-1 bg-main">
+                                    Zapisz
+                                </flux:button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            @empty
+                <div>Brak użytkowników do wyświetlenia</div>
+            @endforelse
+
+            <nav aria-label="Paginacja użytkowników"
+                class="m-2 flex flex-wrap items-center justify-between gap-3 text-sm text-gray-300">
+                <p>
+                    Wyświetlono {{ $uzytkownicy->firstItem() ?? 0 }}-{{ $uzytkownicy->lastItem() ?? 0 }}
+                    z {{ $uzytkownicy->total() }} użytkowników.
+                    Strona {{ $uzytkownicy->currentPage() }} z {{ $uzytkownicy->lastPage() }}.
+                </p>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    @if ($uzytkownicy->onFirstPage())
+                        <span aria-disabled="true"
+                            class="cursor-not-allowed  p-2 text-gray-500"><flux:icon.chevron-double-left /></span>
+                        <span aria-disabled="true"
+                            class="cursor-not-allowed p-2 text-gray-500"><flux:icon.chevron-left /></span>
+                    @else
+                        <a href="{{ $uzytkownicy->url(1) }}"
+                            class="p-2 hover:bg-main/10 hover:text-white"><flux:icon.chevron-double-left /></a>
+                        <a href="{{ $uzytkownicy->previousPageUrl() }}"
+                            class="p-2 hover:bg-main/10 hover:text-white"><flux:icon.chevron-left /></a>
+                    @endif
+
+                    <span>{{ $uzytkownicy->currentPage() . ' / ' . $uzytkownicy->lastPage()}}</span>
+
+                    @if ($uzytkownicy->hasMorePages())
+                        <a href="{{ $uzytkownicy->nextPageUrl() }}"
+                            class="p-2 hover:bg-main/10 hover:text-white"><flux:icon.chevron-right /></a>
+                        <a href="{{ $uzytkownicy->url($uzytkownicy->lastPage()) }}"
+                            class="p-2 hover:bg-main/10 hover:text-white"><flux:icon.chevron-double-right /></a>
+                    @else
+                        <span aria-disabled="true"
+                            class="cursor-not-allowed p-2 text-gray-500"><flux:icon.chevron-right /></span>
+                        <span aria-disabled="true"
+                            class="cursor-not-allowed p-2 text-gray-500"><flux:icon.chevron-double-right /></span>
+                    @endif
+
+                    <form action="{{ route('zawodnicy.index') }}" method="GET"
+                        class="flex items-center gap-2">
+                        <input type="hidden" name="name" value="{{ $filtry['name'] }}">
+                        <input type="hidden" name="klubowicz" value="{{ $filtry['klubowicz'] }}">
+                        <input type="hidden" name="per_page" value="{{ $filtry['per_page'] }}">
+                        <label for="page" class="sr-only">Przejdź do strony</label>
+                        <input id="page" type="number" name="page" min="1"
+                            max="{{ $uzytkownicy->lastPage() }}"
+                            value="{{ $uzytkownicy->currentPage() }}"
+                            class="w-20 rounded-lg border bg-gray-800 p-2 text-white">
+                        <flux:button type="submit">Przejdź</flux:button>
+                    </form>
+                </div>
+            </nav>
         </div>
     </div>
 </x-layouts::app>
-
-{{-- <span class="inline-flex items-center gap-1"><flux:icon.calendar class="text-main"/> {{ $turniej->data_rozpoczecia }} - {{ $turniej->data_zakonczenia }}</span>
-                        <span class="inline-flex items-center gap-1"><flux:icon.map class="text-main"/> {{ $turniej->miejsce }}</span>
-                    </p>
-                    <p class="p-1 text-white flex items-center gap-3 whitespace-nowrap overflow-x-auto">
-                        <span class="inline-flex items-center gap-1"><flux:icon.book-open class="text-main"/> {{ $turniej->liczba_rund }} rund</span>
-                        <span class="inline-flex items-center gap-1"><flux:icon.user-group class="text-main"/> {{ $turniej->liczba_zawodnikow }} / {{ $turniej->limit_zawodnikow }} zawodników</span>
-                        <span class="inline-flex items-center gap-1"><flux:icon.clock class="text-main"/> {{ $turniej->tempo_gry }}</span>
-                        <span class="inline-flex items-center gap-1"><flux:icon.forward class="text-main"/> {{ $turniej->status->nazwa }}</span>
-                    </p>
-                </a>  
-                
-            @endforeach
-        </div>
-    </div>
-</x-layouts::app> --}}

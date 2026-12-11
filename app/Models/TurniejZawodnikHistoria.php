@@ -13,6 +13,7 @@ class TurniejZawodnikHistoria extends Model
         'zawodnik_id',
         'runda_id',
         'punkty_historia',
+        'punkty_pomocnicze_historia'
     ];
 
     public function turniej()

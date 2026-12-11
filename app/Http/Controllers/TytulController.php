@@ -9,11 +9,13 @@ use Illuminate\Http\Request;
 class TytulController extends Controller
 {
     /**
-     * Display a listing of the resource.
+     * Widok poszczególnych tytułów zawodnika
      */
     public function index(User $zawodnik)
     {
-        $tytuly = Tytul::where("zawodnik_id", $zawodnik->id)->orderBy("data_nadania","desc")->get();
+        $tytuly = $zawodnik->tytuly()
+            ->orderByPivot('data_nadania', 'desc')
+            ->get();
 
         return view('tytuly.index', [
             'tytuly' => $tytuly,
